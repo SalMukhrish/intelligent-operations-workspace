@@ -28,3 +28,5 @@ AXO screenshot question:
 > How does Team Spaces improve operational coordination, accountability, and decision-making across a project?
 
 The captured reply distinguishes scripted Team Spaces collaboration from autonomous production activity and cites knowledge passages.
+
+First-visit locale defaults to English (`lang=en`, `dir=ltr`). A saved `iow-public-locale` of `ar` or `en` is restored on later visits. Model-authorization cards are illustrative UI only and do not call inference providers.

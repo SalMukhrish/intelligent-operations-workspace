@@ -53,15 +53,16 @@ export const copy = {
     citationSource: "Source",
     modelTitle: "Model authorization",
     modelHint:
-      "Honest provider states for authorized, catalog, and blocked paths.",
+      "Illustrative authorization states only. This showcase does not run live inference.",
     modelAuthorized: "Authorized",
     modelCatalog: "In catalog",
     modelBlocked: "Blocked",
     modelAuthorizedNote:
-      "This path is available for the current demonstration session.",
+      "Illustrative authorized state for demonstration UI — no live model call is made here.",
     modelCatalogNote:
-      "Shown for transparency. Not the live inference path here.",
-    modelBlockedNote: "This path remains unavailable in the public showcase.",
+      "Catalog row for transparency. Not connected to a live inference path in this showcase.",
+    modelBlockedNote:
+      "Illustrative blocked state. The standalone showcase never calls a model provider.",
   },
   ar: {
     greeting: [
@@ -114,12 +115,13 @@ export const copy = {
     citationSynthetic: "اصطناعي",
     citationSource: "المصدر",
     modelTitle: "تصريح النماذج",
-    modelHint: "حالات صريحة للمسارات المصرّح بها، والكتالوج، والممنوعة.",
+    modelHint: "حالات تصريح توضيحية فقط. هذا العرض لا يشغّل استدلالاً حياً.",
     modelAuthorized: "مصرّح",
     modelCatalog: "في الكتالوج",
     modelBlocked: "محظور",
-    modelAuthorizedNote: "هذا المسار متاح في جلسة العرض الحالية.",
-    modelCatalogNote: "يُعرض للشفافية. ليس مسار الاستدلال الحي هنا.",
-    modelBlockedNote: "يبقى هذا المسار غير متاح في العرض العام.",
+    modelAuthorizedNote: "حالة مصرّح بها للتوضيح فقط — لا يُستدعى نموذج حي هنا.",
+    modelCatalogNote:
+      "صف في الكتالوج للشفافية. غير متصل بمسار استدلال حي في هذا العرض.",
+    modelBlockedNote: "حالة محظورة توضيحية. العرض المستقل لا يتصل بمزوّد نماذج.",
   },
 } satisfies Record<Locale, Record<string, unknown>>;

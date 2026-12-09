@@ -3,7 +3,7 @@ import { AxoGreeting, QuickTodo, Scratchpad } from "../src/components";
 import type { Locale } from "../src/lib/types";
 
 export function WorkspaceComponentsExample() {
-  const [locale, setLocale] = useState<Locale>("ar");
+  const [locale, setLocale] = useState<Locale>("en");
   const [typing, setTyping] = useState(false);
   return (
     <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>

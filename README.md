@@ -40,7 +40,7 @@ See [architecture](docs/architecture.md) and the [component inventory](docs/comp
 
 | Operations Workspace | AXO Agent Experience |
 |---|---|
-| ![Operations Workspace](assets/operations-workspace.png) Home command center with bilingual operational context. | ![AXO Agent Experience](assets/axo-agent.png) Agent workbench with founder representation and governed replies. |
+| ![Operations Workspace](assets/operations-workspace.png) Home command center with bilingual operational context. | ![AXO Agent Experience](assets/axo-agent.png) Agent workbench answering how Team Spaces supports coordination, accountability, and decision-making, with cited knowledge sources. |
 
 | Tasks & Delivery | Interactive Components |
 |---|---|

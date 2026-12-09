@@ -11,11 +11,11 @@ import type { Locale } from "./lib/types";
 
 function readLocale(): Locale {
   try {
-    return window.localStorage.getItem("iow-public-locale") === "en"
-      ? "en"
-      : "ar";
+    return window.localStorage.getItem("iow-public-locale") === "ar"
+      ? "ar"
+      : "en";
   } catch {
-    return "ar";
+    return "en";
   }
 }
 

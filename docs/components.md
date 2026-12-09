@@ -25,4 +25,4 @@ Six mode-specific editable drafts persist independently: notebook, lined, bullet
 
 ## State and data flow
 
-The default app chooses Arabic on first load. Components receive locale as a prop and contain no global locale, theme, or network state. The demo updates document `lang`, `dir`, and `data-theme` attributes at the app boundary.
+The default app chooses English on first load. A saved `iow-public-locale` preference of `ar` or `en` is respected on later visits. Components receive locale as a prop and contain no global locale, theme, or network state. The demo updates document `lang`, `dir`, and `data-theme` attributes at the app boundary.

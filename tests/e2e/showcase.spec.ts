@@ -4,13 +4,13 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await page.getByRole("button", { name: "EN" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
 test("Quick To-Do adds, edits, completes and restores tasks", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "EN" }).click();
   const input = page.getByRole("textbox", { name: "New task" });
   await input.fill("Review release notes");
   await page.getByRole("button", { name: "Add task" }).click();
@@ -43,7 +43,6 @@ test("Scratchpad mode content persists and keyboard tabs work", async ({
   await page.getByRole("tab", { name: "Notebook" }).click();
   await expect(editor).toHaveValue("Outline the handoff");
   await page.reload();
-  await page.getByRole("button", { name: "EN" }).click();
   await page.getByRole("tab", { name: "Notebook" }).click();
   await expect(
     page.getByRole("textbox", { name: "Scratchpad note" }),
@@ -53,7 +52,6 @@ test("Scratchpad mode content persists and keyboard tabs work", async ({
 test("Arabic and English update document direction and copy", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "EN" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(
     page.getByRole("heading", { name: "Quick To-Do" }),
@@ -63,10 +61,13 @@ test("Arabic and English update document direction and copy", async ({
   await expect(
     page.getByRole("heading", { name: "المهام السريعة" }),
   ).toBeVisible();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.getByRole("button", { name: "EN" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 });
 
 test("theme control switches the document color scheme", async ({ page }) => {
-  await page.getByRole("button", { name: "EN" }).click();
   await page.getByRole("button", { name: "Appearance: Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Appearance: Light" }).click();
@@ -76,7 +77,6 @@ test("theme control switches the document color scheme", async ({ page }) => {
 test("unnamed English greeting uses Hi and rotates every three seconds", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "EN" }).click();
   const bubble = page.getByRole("button", { name: "Pause greeting rotation" });
   await expect(bubble).toHaveText("Hi");
   await page.waitForTimeout(3200);
@@ -89,7 +89,7 @@ test("reduced motion keeps the greeting fixed; typing pauses it", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.getByRole("button", { name: "EN" }).click();
+  await page.reload();
   const bubble = page.getByRole("button", { name: "Pause greeting rotation" });
   await expect(bubble).toHaveText("Hi");
   await page.waitForTimeout(3200);
@@ -104,7 +104,6 @@ test("reduced motion keeps the greeting fixed; typing pauses it", async ({
 
 test("390px viewport has no horizontal page overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "EN" }).click();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -115,7 +114,6 @@ test("390px viewport has no horizontal page overflow", async ({ page }) => {
 test("Knowledge citations switch excerpts and status labels", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "EN" }).click();
   await expect(
     page.getByRole("heading", { name: "Knowledge citations" }),
   ).toBeVisible();
@@ -127,13 +125,38 @@ test("Knowledge citations switch excerpts and status labels", async ({
 test("Model authorization presents authorized and catalog states", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "EN" }).click();
   await expect(
     page.getByRole("heading", { name: "Model authorization" }),
   ).toBeVisible();
   await expect(page.getByText("Authorized").first()).toBeVisible();
   await page.getByRole("option", { name: /OpenAI/ }).click();
   await expect(
-    page.getByText("Shown for transparency. Not the live inference path here."),
+    page.getByText(
+      "Catalog row for transparency. Not connected to a live inference path in this showcase.",
+    ),
+  ).toBeVisible();
+});
+
+test("first visit defaults to English and restores saved Arabic preference", async ({
+  page,
+}) => {
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(
+    page.getByRole("heading", { name: "Intelligent Operations Workspace" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "عربي" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  expect(await page.evaluate(() => localStorage.getItem("iow-public-locale"))).toBe(
+    "ar",
+  );
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(
+    page.getByRole("heading", { name: "مساحة العمليات الذكية" }),
   ).toBeVisible();
 });
