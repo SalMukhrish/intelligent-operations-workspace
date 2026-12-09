@@ -31,7 +31,7 @@ test("Quick To-Do adds, edits, completes and restores tasks", async ({
 test("Scratchpad mode content persists and keyboard tabs work", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "Notebook" }).click();
+  await page.getByRole("tab", { name: "Notebook" }).click();
   const editor = page.getByRole("textbox", { name: "Scratchpad note" });
   await editor.fill("Outline the handoff");
   await page.getByRole("tab", { name: "Lined" }).focus();
@@ -43,6 +43,7 @@ test("Scratchpad mode content persists and keyboard tabs work", async ({
   await page.getByRole("tab", { name: "Notebook" }).click();
   await expect(editor).toHaveValue("Outline the handoff");
   await page.reload();
+  await page.getByRole("button", { name: "EN" }).click();
   await page.getByRole("tab", { name: "Notebook" }).click();
   await expect(
     page.getByRole("textbox", { name: "Scratchpad note" }),
