@@ -27,7 +27,7 @@ The public package provides the reusable capture layer: typed components, local 
 
 | Tasks & Delivery | Interactive Components |
 |---|---|
-| ![Tasks and Delivery](assets/tasks-delivery.png) Product delivery readiness, requirements, and project tasks. | ![Interactive Components](assets/component-showcase.png) Quick To-Do and Scratchpad in the public showcase. |
+| ![Tasks and Delivery](assets/tasks-delivery.png) Product delivery readiness, requirements, and project tasks. | ![Interactive Components](assets/component-showcase.png) Home workspace with Daily brief, Personal list, Scratchpad table mode, and the AXO model selector. |
 
 ## Architecture
 
