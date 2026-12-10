@@ -1,0 +1,8 @@
+import { IOW_PUBLIC_EVENTS, IOW_PUBLIC_STORAGE } from "../storage-keys";
+
+export const SCRATCHPAD_STORAGE_KEY = IOW_PUBLIC_STORAGE.scratchpad;
+export const SCRATCHPAD_UPDATE_EVENT = IOW_PUBLIC_EVENTS.scratchpad;
+export const SCRATCHPAD_SUITE_STORAGE_KEY = IOW_PUBLIC_STORAGE.scratchpadSuite;
+export const SCRATCHPAD_SUITE_UPDATE_EVENT = IOW_PUBLIC_EVENTS.scratchpadSuite;
+export const SCRATCHPAD_TABLE_STORAGE_KEY = IOW_PUBLIC_STORAGE.scratchpadTable;
+export const SCRATCHPAD_TABLE_UPDATE_EVENT = IOW_PUBLIC_EVENTS.scratchpadTable;

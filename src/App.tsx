@@ -1,11 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  AxoGreeting,
-  KnowledgeCitation,
-  ModelAuthorization,
-  QuickTodo,
-  Scratchpad,
-} from "./components";
+import { KnowledgeCitation, QuickTodo, Scratchpad } from "./components";
 import { copy } from "./lib/copy";
 import type { Locale } from "./lib/types";
 
@@ -22,7 +16,6 @@ function readLocale(): Locale {
 export default function App() {
   const [locale, setLocale] = useState<Locale>(readLocale);
   const [dark, setDark] = useState(false);
-  const [activelyTyping, setActivelyTyping] = useState(false);
   const t = copy[locale];
 
   useEffect(() => {
@@ -35,14 +28,6 @@ export default function App() {
       /* storage may be unavailable */
     }
   }, [dark, locale]);
-
-  const typingBoundary = {
-    onFocusCapture: () => setActivelyTyping(true),
-    onBlurCapture: (event: React.FocusEvent<HTMLDivElement>) => {
-      const next = event.relatedTarget as HTMLElement | null;
-      if (!next?.matches("input, textarea")) setActivelyTyping(false);
-    },
-  };
 
   return (
     <div className="app-shell">
@@ -111,29 +96,33 @@ export default function App() {
           </span>
         </section>
 
-        <AxoGreeting locale={locale} activelyTyping={activelyTyping} />
-
         <div className="section-title">
           <span className="section-number">01—02</span>
           <h2>{t.components as string}</h2>
           <span className="section-rule" />
         </div>
         <div className="workspace-grid">
-          <div {...typingBoundary}>
-            <QuickTodo locale={locale} onTypingChange={setActivelyTyping} />
+          <div>
+            <QuickTodo locale={locale} />
           </div>
-          <div {...typingBoundary}>
-            <Scratchpad locale={locale} onTypingChange={setActivelyTyping} />
+          <div>
+            <Scratchpad locale={locale} />
           </div>
+        </div>
+
+        <div className="section-title secondary-section">
+          <span className="section-number">03</span>
+          <h2>{locale === "ar" ? "مرجع المعرفة" : "Knowledge reference"}</h2>
+          <span className="section-rule" />
         </div>
         <div className="workspace-grid secondary-grid">
           <KnowledgeCitation locale={locale} />
-          <ModelAuthorization locale={locale} />
         </div>
+
         <footer className="page-footer">
-          <span>SALEH MUKHRISH</span>
+          <span>SALEH S. MUKHRISH</span>
           <span>
-            INTELLIGENT OPERATIONS WORKSPACE <b>·</b> COMPONENT SHOWCASE
+            INTELLIGENT OPERATIONS WORKSPACE <b>·</b> LOCAL-FIRST SHOWCASE
           </span>
         </footer>
       </main>
