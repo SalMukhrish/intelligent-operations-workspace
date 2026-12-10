@@ -63,8 +63,9 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 clamp(18px, 5vw, 76px);
+  padding: 8px clamp(18px, 5vw, 76px);
   gap: 20px;
+  flex-wrap: wrap;
 }
 .brand {
   display: inline-flex;
@@ -320,6 +321,7 @@ h1 {
   align-items: start;
   gap: 14px;
   margin-bottom: 20px;
+  flex-wrap: wrap;
 }
 .panel-heading .eyebrow {
   margin-bottom: 6px;
@@ -1024,8 +1026,16 @@ textarea::placeholder {
 }
 .scratch-toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 10px 0;
+  max-width: 100%;
+}
+.panel,
+.scratch-panel,
+.todo-panel {
+  min-width: 0;
+  max-width: 100%;
 }
 .scratch-table-wrap {
   display: flex;
@@ -1090,9 +1100,84 @@ textarea::placeholder {
 }
 .scratch-split-panes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
   gap: 12px;
-  min-height: 14rem;
+  min-height: 18rem;
+}
+.scratch-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.scratch-context select {
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+}
+.scratch-focus-dialog {
+  width: min(72rem, calc(100vw - 24px));
+  max-height: min(94dvh, 56rem);
+  overflow: auto;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+}
+.scratch-focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.qt-eod-confirm,
+.qt-eod-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.scratch-focus-panel {
+  min-height: min(70vh, 40rem);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px;
+  background: var(--panel);
+}
+.scratch-focus-label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.scratch-review,
+.scratch-local-lists {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.scratch-review ul,
+.scratch-local-lists ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.table-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+.qt-clear-done {
+  margin: 8px 0 12px;
 }
 .scratch-split-pane {
   min-width: 0;

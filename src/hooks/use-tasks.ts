@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { getTomorrowDateKey } from "../lib/day-cycle.mjs";
 import { TASKS_UPDATE_EVENT } from "../lib/tasks/constants";
 import {
   completeTask,
@@ -6,6 +7,7 @@ import {
   deleteTask,
   getServerTasksSnapshot,
   getTasks,
+  rolloverTasksToTomorrow,
   uncompleteTask,
   updateTask,
 } from "../lib/tasks/store";
@@ -29,8 +31,21 @@ export function useTasks() {
   return {
     allTasks,
     create: useCallback(
-      (title: string) =>
-        createTask({ title, status: "today", priority: "medium" }),
+      (
+        title: string,
+        context?: { spaceId?: string | null; spaceName?: string | null },
+      ) =>
+        createTask({
+          title,
+          status: "today",
+          priority: "medium",
+          spaceId: context?.spaceId ?? null,
+          spaceName: context?.spaceName ?? null,
+        }),
+      [],
+    ),
+    rolloverToTomorrow: useCallback(
+      (ids: string[]) => rolloverTasksToTomorrow(ids, getTomorrowDateKey()),
       [],
     ),
     complete: useCallback((id: string) => completeTask(id), []),

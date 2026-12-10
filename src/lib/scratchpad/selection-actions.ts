@@ -27,6 +27,8 @@ export function splitSelectionTitleAndBody(selected: string): {
 export function createTaskFromScratchpadSelection(input: {
   selectedText: string;
   title?: string;
+  spaceId?: string | null;
+  spaceName?: string | null;
 }): Task {
   const { title: derived, description } = splitSelectionTitleAndBody(
     input.selectedText,
@@ -37,6 +39,8 @@ export function createTaskFromScratchpadSelection(input: {
     description: description || undefined,
     status: "today",
     priority: "medium",
+    spaceId: input.spaceId ?? null,
+    spaceName: input.spaceName ?? null,
   });
 }
 
@@ -46,11 +50,15 @@ export function createQuickTodoFromScratchpadSelection(
   return addQuickTodo(selectedText.trim());
 }
 
-export function saveSelectionAsLocalNote(selectedText: string): void {
+export function saveSelectionAsLocalNote(
+  selectedText: string,
+  spaceId?: string | null,
+): void {
   const body = selectedText.trim();
   const { title } = splitSelectionTitleAndBody(body);
   createSavedNote({
     title: title || "Scratchpad selection",
     body,
+    spaceId: spaceId ?? null,
   });
 }

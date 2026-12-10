@@ -8,6 +8,7 @@ export const IOW_PUBLIC_STORAGE = {
   scratchpadTable: "iow-public-scratchpad-table",
   scratchpadWorkspacePrefs: "iow-public-scratchpad-workspace-prefs",
   savedNotes: "iow-public-saved-notes",
+  captures: "iow-public-captures",
 } as const;
 
 export const IOW_PUBLIC_EVENTS = {
@@ -18,4 +19,5 @@ export const IOW_PUBLIC_EVENTS = {
   scratchpadTable: "iow-public-scratchpad-table-update",
   scratchpadWorkspacePrefs: "iow-public-scratchpad-workspace-prefs-update",
   savedNotes: "iow-public-saved-notes-update",
+  captures: "iow-public-captures-update",
 } as const;

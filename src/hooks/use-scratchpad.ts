@@ -4,7 +4,9 @@ import {
   clearScratchpadText,
   getScratchpadState,
   markScratchpadLocalSaved,
+  markScratchpadSynced,
   SERVER_SCRATCHPAD_STATE,
+  setScratchpadSpace,
   setScratchpadText,
 } from "../lib/scratchpad/store";
 
@@ -26,10 +28,28 @@ export function useScratchpad() {
 
   return {
     text: state.text,
+    linkedInboxId: state.linkedInboxId,
+    spaceId: state.spaceId,
+    spaceName: state.spaceName,
+    lastSavedContent: state.lastSavedContent,
     lastLocalSaveContent: state.lastLocalSaveContent,
     setText: useCallback((value: string) => setScratchpadText(value), []),
+    setSpace: useCallback(
+      (spaceId: string | null, spaceName: string | null) =>
+        setScratchpadSpace(spaceId, spaceName),
+      [],
+    ),
     markLocalSaved: useCallback(
       (content: string) => markScratchpadLocalSaved(content),
+      [],
+    ),
+    markSynced: useCallback(
+      (
+        linkedInboxId: string,
+        content: string,
+        spaceId: string | null,
+        spaceName: string | null,
+      ) => markScratchpadSynced(linkedInboxId, content, spaceId, spaceName),
       [],
     ),
     clear: useCallback(() => clearScratchpadText(), []),

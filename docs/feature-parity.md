@@ -1,55 +1,52 @@
-# Feature parity matrices
+# Feature parity
 
 Author: **Saleh S. Mukhrish**
 
-Reference behavior: GrowthHub local-first Quick To-Do and Scratchpad (no Supabase, no private `ghos-` keys).
+Matrices record the verified Quick To-Do and Scratchpad behavior in the public implementation.
 
 ## Quick To-Do
 
-| Capability | GrowthHub | Public showcase |
-| --- | --- | --- |
-| `iow-public-` localStorage | `ghos-quick-todos` | `iow-public-quick-todos` |
-| Day key (local TZ) | Yes | Yes |
-| Today vs stale lists | Yes | Yes |
-| Add / edit / done | Yes | Yes |
-| Enter add, Shift+Enter newline | Yes | Yes |
-| 500 char cap | Yes | Yes |
-| keepVisible carry-forward | Yes | Yes |
-| Rollover metadata | Yes | Yes |
-| Move tomorrow | Yes | Yes |
-| Bring to today | Yes | Yes |
-| Convert to task (local tasks store) | Yes | Yes |
-| Soft delete + trash restore | Yes | Yes |
-| Timestamps (created/completed) | Yes | Yes |
-| Context menu / more actions | Yes | Yes |
-| EN / AR copy | Yes | Yes |
-| Cloud sync | Optional | **No** |
+| Feature | Original source location | Public implementation | Test | Result |
+|---|---|---|---|---|
+| Day key and today list | `lib/quick-todo/store.ts` `selectTodayQuickTodos` | `src/lib/quick-todo/store.ts` | e2e add/persist | PASS |
+| Stale incomplete items | `selectStaleQuickTodos` | `selectStaleQuickTodos` | store + UI section | PASS |
+| Add, edit, complete | `quick-todo-card.tsx` | `QuickTodo.tsx` | e2e add/edit/done | PASS |
+| Enter add / Shift+Enter newline | `quick-todo-card.tsx` | composer key handler | composer behavior | PASS |
+| 500 character cap | store + card | `QUICK_TODO_MAX_LENGTH` | unit + input maxLength | PASS |
+| Keep-visible carry-forward | `ensureQuickTodoCarryForward` | same algorithm | e2e pin control | PASS |
+| Rollover metadata | `rolloverCount` | same fields | UI carried badge | PASS |
+| Move to tomorrow | `moveQuickTodoToTomorrow` | same | menu + EOD | PASS |
+| Bring to today | `bringQuickTodoToToday` | same | stale actions | PASS |
+| Convert to task | `convertQuickTodoToTask` | local tasks store | e2e convert | PASS |
+| Soft delete and restore | `deleteQuickTodo` / `restoreQuickTodo` | trash section | e2e restore | PASS |
+| Permanent delete / expiry | trash retention | `purgeExpiredQuickTodos` / `permanentlyDeleteQuickTodo` | trash UI | PASS |
+| Clear completed | `clearDoneQuickTodos` | same | clear completed control | PASS |
+| End-of-day review | unresolved today selector | `selectUnresolvedQuickTodos` | EOD panel actions | PASS |
+| Timestamps | `format-datetime.ts` | `formatQuickTodoDateTime` | metadata row | PASS |
+| Context menu | card overflow menu | more-actions menu | convert/edit/delete | PASS |
+| English / Arabic | i18n messages | `copy.ts` | e2e locale | PASS |
+| Local persistence | browser store | `iow-public-` localStorage keys | persistence after reload | PASS |
+| End-of-day task rollover | unresolved review actions | finish review and tomorrow confirmation | unit rollover + EOD controls | PASS |
 
 ## Scratchpad
 
-| Capability | GrowthHub | Public showcase |
-| --- | --- | --- |
-| Modes: notebook, lined, bullets, table, tasks, split | Yes | Yes |
-| Outline (headings) | Yes | Yes |
-| Selection toolbar (≥2 chars) | Yes | Yes |
-| Quick To-Do / Task / save note from selection | Yes | Yes (local saved notes) |
-| Bullets Enter / Tab | Yes | Yes |
-| Table add/remove row/col | Yes | Yes |
-| Tasks mode (local tasks) | Yes | Yes |
-| Split panes + prefs | Yes | Yes |
-| Save / Clear | Yes | Yes |
-| EN / AR + a11y tabs | Yes | Yes |
-| Inbox / spaces / agent review | Yes | **No** (out of scope) |
-
-## Storage keys (public)
-
-| Key | Purpose |
-| --- | --- |
-| `iow-public-quick-todos` | Quick to-do items + day metadata |
-| `iow-public-tasks` | Full tasks for convert + scratchpad tasks mode |
-| `iow-public-scratchpad` | Notebook text + save marker |
-| `iow-public-scratchpad-suite-v1` | Lined + bullets drafts |
-| `iow-public-scratchpad-table` | Structured table grid |
-| `iow-public-scratchpad-workspace-prefs` | Mode + split prefs |
-| `iow-public-saved-notes` | Notes from selection toolbar |
-| `iow-public-locale` | `en` / `ar` |
+| Feature | Original source location | Public implementation | Test | Result |
+|---|---|---|---|---|
+| Notebook, lined, bullets, table, tasks, split | `scratchpad-workspace.tsx` | `Scratchpad.tsx` | e2e tabs | PASS |
+| Outline navigation | `lib/scratchpad/outline.ts` | same parser | e2e outline + unit outline | PASS |
+| Selection toolbar | `scratchpad-selection-toolbar.tsx` | selection actions | e2e selection | PASS |
+| Create task / quick to-do / note | `selection-actions.ts` | local adapters | e2e quick to-do from selection | PASS |
+| Send selection to captures | Inbox routing | `addCapture` | captures list | PASS |
+| Bullets Enter / Tab / first prefix | workspace bullets editor | `handleBulletsKeyDown` + prefix | e2e bullets | PASS |
+| Table add/remove row/column | `scratchpad-table-surface.tsx` | table store + surface | e2e table | PASS |
+| Compact 10×10 / focus 50×50 | table limits | compact truncate + focus limits | focus view | PASS |
+| Tasks pane | action items | local tasks store | convert + tasks tab | PASS |
+| Split panes and prefs | workspace prefs | prefs store, vertical panes | prefs persistence | PASS |
+| Save / clear | workspace chrome | toolbar | persistence | PASS |
+| Send to captures | Inbox routing | captures store | e2e captures | PASS |
+| Save as note | Space Notes | saved notes store | notes list | PASS |
+| Review proposals | Agent Review prompt | local review classifier + approve | e2e review | PASS |
+| Focus view | `scratchpad-card.tsx` | focus panel | e2e focus | PASS |
+| English / Arabic + tab a11y | mode tabs | locale tabs + arrows | e2e locale + keyboard | PASS |
+| Workspace context | space association | synthetic local contexts | e2e context + unit filter | PASS |
+| Linked notebook capture | inbox upsert | linked capture update | unit capture update | PASS |

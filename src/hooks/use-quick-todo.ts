@@ -3,16 +3,20 @@ import { getDayKey } from "../lib/day-cycle.mjs";
 import {
   addQuickTodo,
   bringQuickTodoToToday,
+  clearDoneQuickTodos,
   convertQuickTodoToTask,
   deleteQuickTodo,
   ensureQuickTodoCarryForward,
   getAllQuickTodoItems,
   getServerQuickTodoSnapshot,
   moveQuickTodoToTomorrow,
+  permanentlyDeleteQuickTodo,
+  purgeExpiredQuickTodos,
   restoreQuickTodo,
   selectStaleQuickTodos,
   selectTodayQuickTodos,
   selectTrashedQuickTodos,
+  selectUnresolvedQuickTodos,
   setQuickTodoDone,
   setQuickTodoKeepVisible,
   updateQuickTodo,
@@ -39,6 +43,7 @@ export function useQuickTodos() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: rerun on local day key
   useEffect(() => {
+    purgeExpiredQuickTodos();
     ensureQuickTodoCarryForward();
   }, [todayKey]);
 
@@ -57,10 +62,16 @@ export function useQuickTodos() {
     [allItems],
   );
 
+  const unresolvedItems = useMemo(
+    () => selectUnresolvedQuickTodos(allItems, todayKey),
+    [allItems, todayKey],
+  );
+
   return {
     items,
     staleItems,
     trashedItems,
+    unresolvedItems,
     add: useCallback((text: string) => addQuickTodo(text), []),
     update: useCallback(
       (id: string, text: string) => updateQuickTodo(id, text),
@@ -83,5 +94,7 @@ export function useQuickTodos() {
     convertToTask: useCallback((id: string) => convertQuickTodoToTask(id), []),
     remove: useCallback((id: string) => deleteQuickTodo(id), []),
     restore: useCallback((id: string) => restoreQuickTodo(id), []),
+    clearDone: useCallback(() => clearDoneQuickTodos(), []),
+    purge: useCallback((id: string) => permanentlyDeleteQuickTodo(id), []),
   };
 }

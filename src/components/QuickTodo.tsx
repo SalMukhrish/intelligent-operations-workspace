@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { useQuickTodos } from "../hooks/use-quick-todo";
+import { useTasks } from "../hooks/use-tasks";
 import { copy } from "../lib/copy";
 import { formatQuickTodoDateTime } from "../lib/quick-todo/format-datetime";
 import {
@@ -45,6 +46,7 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
     items,
     staleItems,
     trashedItems,
+    unresolvedItems,
     add,
     update,
     setDone,
@@ -54,7 +56,13 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
     convertToTask,
     remove,
     restore,
+    clearDone,
+    purge,
   } = useQuickTodos();
+  const { allTasks, rolloverToTomorrow } = useTasks();
+  const [eodOpen, setEodOpen] = useState(false);
+  const [pendingMoveId, setPendingMoveId] = useState<string | null>(null);
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
 
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -307,6 +315,7 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
               {options.stale ? (
                 <button
                   type="button"
+                  role="menuitem"
                   className="menu-item"
                   onClick={() => {
                     bringToToday(item.id);
@@ -320,6 +329,7 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
               {!item.done ? (
                 <button
                   type="button"
+                  role="menuitem"
                   className="menu-item"
                   onClick={() => {
                     setKeepVisible(item.id, !item.keepVisible);
@@ -333,6 +343,7 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
               ) : null}
               <button
                 type="button"
+                role="menuitem"
                 className="menu-item"
                 onClick={() => {
                   convertToTask(item.id);
@@ -345,6 +356,7 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
               {!options.stale && !item.done ? (
                 <button
                   type="button"
+                  role="menuitem"
                   className="menu-item"
                   onClick={() => {
                     moveToTomorrow(item.id);
@@ -356,6 +368,7 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
               ) : null}
               <button
                 type="button"
+                role="menuitem"
                 className="menu-item"
                 onClick={() => startEdit(item)}
               >
@@ -363,6 +376,7 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
               </button>
               <button
                 type="button"
+                role="menuitem"
                 className="menu-item menu-item-danger"
                 onClick={() => requestRemove(item.id, item.text)}
               >
@@ -446,6 +460,153 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
         )}
       </ul>
 
+      {unresolvedItems.length > 0 ? (
+        <div className="qt-eod">
+          <button
+            type="button"
+            className="qt-stale-toggle"
+            aria-expanded={eodOpen}
+            onClick={() => setEodOpen((v) => !v)}
+          >
+            <span>{t.todoEodSection as string}</span>
+            <span className="qt-badge">
+              {(t.todoStaleCount as string).replace(
+                "{count}",
+                String(unresolvedItems.length),
+              )}
+            </span>
+          </button>
+          {eodOpen ? (
+            <>
+              {allTasks.some(
+                (task) => task.status === "today" && task.completedAt === null,
+              ) ? (
+                <div className="qt-eod-tasks">
+                  <p className="qt-hint">{t.todoUnfinishedTasks as string}</p>
+                  <ul className="todo-list qt-list">
+                    {allTasks
+                      .filter(
+                        (task) =>
+                          task.status === "today" && task.completedAt === null,
+                      )
+                      .map((task) => (
+                        <li key={task.id} className="qt-item">
+                          <label className="qt-eod-task">
+                            <input
+                              type="checkbox"
+                              checked={selectedTaskIds.includes(task.id)}
+                              onChange={() =>
+                                setSelectedTaskIds((current) =>
+                                  current.includes(task.id)
+                                    ? current.filter((id) => id !== task.id)
+                                    : [...current, task.id],
+                                )
+                              }
+                            />
+                            <span>{task.title}</span>
+                            <span className="qt-hint">
+                              {t.todoRollTomorrow as string}
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              ) : null}
+              <ul className="todo-list qt-list">
+                {unresolvedItems.map((item) => (
+                  <li key={item.id} className="qt-item">
+                    <span className="qt-text-muted">{item.text}</span>
+                    <div className="qt-actions">
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => setDone(item.id, true)}
+                      >
+                        {t.todoDone as string}
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => setPendingMoveId(item.id)}
+                      >
+                        {t.todoMoveTomorrow as string}
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => {
+                          convertToTask(item.id);
+                          showToast(t.todoConverted as string);
+                        }}
+                      >
+                        {t.todoConvertTask as string}
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => requestRemove(item.id, item.text)}
+                      >
+                        {t.todoDelete as string}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {pendingMoveId ? (
+                <div className="qt-eod-confirm">
+                  <p>{t.todoMoveConfirm as string}</p>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => {
+                      moveToTomorrow(pendingMoveId);
+                      setPendingMoveId(null);
+                    }}
+                  >
+                    {t.todoConfirm as string}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => setPendingMoveId(null)}
+                  >
+                    {t.todoCancel as string}
+                  </button>
+                </div>
+              ) : null}
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  if (selectedTaskIds.length > 0) {
+                    rolloverToTomorrow(selectedTaskIds);
+                    setSelectedTaskIds([]);
+                  }
+                  clearDone();
+                  setEodOpen(false);
+                }}
+              >
+                {t.todoFinishReview as string}
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+
+      {items.some((item) => item.done) ? (
+        <button
+          type="button"
+          className="text-button qt-clear-done"
+          onClick={() => {
+            clearDone();
+            showToast(t.todoClearedDone as string);
+          }}
+        >
+          {t.todoClearDone as string}
+        </button>
+      ) : null}
+
       {staleItems.length > 0 ? (
         <div className="qt-stale">
           <button
@@ -507,6 +668,13 @@ export function QuickTodo({ locale, onTypingChange }: QuickTodoProps) {
                     onClick={() => restore(item.id)}
                   >
                     {t.todoRestore as string}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => purge(item.id)}
+                  >
+                    {t.todoPurge as string}
                   </button>
                 </li>
               ))}

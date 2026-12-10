@@ -291,3 +291,33 @@ export function convertQuickTodoToTask(id: string): void {
   data.items = data.items.filter((i) => i.id !== id);
   writeData(data);
 }
+
+export function clearDoneQuickTodos(): void {
+  const data = readData();
+  data.items = data.items.filter((item) => !item.done);
+  writeData(data);
+}
+
+export function purgeExpiredQuickTodos(now = new Date()): void {
+  const data = readData();
+  const next = data.items.filter((item) => {
+    if (!item.deletedAt || !item.deleteAfterAt) return true;
+    return new Date(item.deleteAfterAt).getTime() > now.getTime();
+  });
+  if (next.length !== data.items.length) writeData({ ...data, items: next });
+}
+
+export function permanentlyDeleteQuickTodo(id: string): void {
+  const data = readData();
+  data.items = data.items.filter((item) => item.id !== id);
+  writeData(data);
+}
+
+export function selectUnresolvedQuickTodos(
+  items: readonly QuickTodoItem[],
+  todayKey: string,
+): QuickTodoItem[] {
+  return items.filter(
+    (item) => item.dayKey === todayKey && !item.done && isActiveItem(item),
+  );
+}

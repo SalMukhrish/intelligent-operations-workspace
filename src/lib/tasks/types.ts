@@ -16,6 +16,9 @@ export interface Task extends SoftDeleteFields {
   description: string;
   status: TaskStatus;
   priority: TaskPriority;
+  spaceId: string | null;
+  spaceName: string | null;
+  plannedDate: string | null;
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -26,11 +29,14 @@ export interface CreateTaskInput {
   description?: string;
   status?: TaskStatus;
   priority?: TaskPriority;
+  spaceId?: string | null;
+  spaceName?: string | null;
+  plannedDate?: string | null;
 }
 
 export const PRIORITY_ORDER: Record<TaskPriority, number> = {
-  critical: 0,
-  high: 1,
+  critical: 4,
+  high: 3,
   medium: 2,
-  low: 3,
+  low: 1,
 };

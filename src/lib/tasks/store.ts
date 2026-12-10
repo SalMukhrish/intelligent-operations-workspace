@@ -38,7 +38,9 @@ function readAllTasksFromLocal(): Task[] {
       return tasksSnapshot;
     }
     const parsed = JSON.parse(raw) as Task[];
-    tasksSnapshot = Array.isArray(parsed) ? parsed : EMPTY_TASKS;
+    tasksSnapshot = Array.isArray(parsed)
+      ? parsed.map(normalizeTask)
+      : EMPTY_TASKS;
     syncActiveTasksSnapshot();
     return tasksSnapshot;
   } catch {
@@ -67,6 +69,9 @@ function normalizeTask(raw: Task): Task {
   return {
     ...raw,
     description: raw.description ?? "",
+    spaceId: raw.spaceId ?? null,
+    spaceName: raw.spaceName ?? null,
+    plannedDate: raw.plannedDate ?? null,
     deletedAt: raw.deletedAt ?? null,
     deleteAfterAt: raw.deleteAfterAt ?? null,
     completedAt: raw.completedAt ?? null,
@@ -96,6 +101,9 @@ export function createTask(input: CreateTaskInput): Task {
     description: input.description?.trim().slice(0, 2000) ?? "",
     status: input.status ?? "inbox",
     priority: input.priority ?? "medium",
+    spaceId: input.spaceId ?? null,
+    spaceName: input.spaceName ?? null,
+    plannedDate: input.plannedDate ?? null,
     completedAt: null,
     createdAt: now,
     updatedAt: now,
@@ -165,6 +173,26 @@ export function deleteTask(id: string): void {
   if (index === -1) return;
   tasks[index] = { ...tasks[index], ...computeTrashTimestamps() };
   writeTasks(tasks);
+}
+
+export function rolloverTasksToTomorrow(
+  ids: string[],
+  tomorrowKey: string,
+): void {
+  const selected = new Set(ids);
+  const tasks = readAllTasksFromLocal();
+  writeTasks(
+    tasks.map((task) =>
+      selected.has(task.id)
+        ? {
+            ...task,
+            status: "today" as const,
+            plannedDate: tomorrowKey,
+            updatedAt: new Date().toISOString(),
+          }
+        : task,
+    ),
+  );
 }
 
 export function restoreTask(id: string): boolean {

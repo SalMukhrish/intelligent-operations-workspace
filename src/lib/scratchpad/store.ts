@@ -11,6 +11,10 @@ function emit(): void {
   window.dispatchEvent(new CustomEvent(SCRATCHPAD_UPDATE_EVENT));
 }
 
+function asNullableString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
 function parseState(raw: string | null): ScratchpadState {
   if (!raw) return { ...DEFAULT_SCRATCHPAD_STATE };
   if (raw.startsWith("{")) {
@@ -18,10 +22,13 @@ function parseState(raw: string | null): ScratchpadState {
     return {
       ...DEFAULT_SCRATCHPAD_STATE,
       text: typeof parsed.text === "string" ? parsed.text : "",
-      lastLocalSaveContent:
-        typeof parsed.lastLocalSaveContent === "string"
-          ? parsed.lastLocalSaveContent
-          : null,
+      linkedInboxId: asNullableString(parsed.linkedInboxId),
+      spaceId: asNullableString(parsed.spaceId),
+      spaceName: asNullableString(parsed.spaceName),
+      lastSavedContent: asNullableString(parsed.lastSavedContent),
+      lastSavedSpaceId: asNullableString(parsed.lastSavedSpaceId),
+      lastSavedSpaceName: asNullableString(parsed.lastSavedSpaceName),
+      lastLocalSaveContent: asNullableString(parsed.lastLocalSaveContent),
     };
   }
   return { ...DEFAULT_SCRATCHPAD_STATE, text: raw };
@@ -60,6 +67,13 @@ export function setScratchpadText(value: string): void {
   writeState({ ...getScratchpadState(), text: value });
 }
 
+export function setScratchpadSpace(
+  spaceId: string | null,
+  spaceName: string | null,
+): void {
+  writeState({ ...getScratchpadState(), spaceId, spaceName });
+}
+
 export function markScratchpadLocalSaved(content: string): void {
   writeState({
     ...getScratchpadState(),
@@ -67,6 +81,29 @@ export function markScratchpadLocalSaved(content: string): void {
   });
 }
 
+export function markScratchpadSynced(
+  linkedInboxId: string,
+  content: string,
+  spaceId: string | null,
+  spaceName: string | null,
+): void {
+  const trimmed = content.trim();
+  writeState({
+    ...getScratchpadState(),
+    linkedInboxId,
+    lastSavedContent: trimmed,
+    spaceId,
+    spaceName,
+    lastSavedSpaceId: spaceId,
+    lastSavedSpaceName: spaceName,
+  });
+}
+
 export function clearScratchpadText(): void {
-  writeState({ ...DEFAULT_SCRATCHPAD_STATE });
+  const current = getScratchpadState();
+  writeState({
+    ...DEFAULT_SCRATCHPAD_STATE,
+    spaceId: current.spaceId,
+    spaceName: current.spaceName,
+  });
 }

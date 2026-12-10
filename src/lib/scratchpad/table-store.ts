@@ -164,6 +164,10 @@ export function removeScratchpadTableColumn(colIndex: number) {
   });
 }
 
+export function serializeScratchpadTable(table: ScratchpadTableState): string {
+  return JSON.stringify(table);
+}
+
 export function tableExceedsNormalViewport(
   table: ScratchpadTableState,
 ): boolean {

@@ -6,6 +6,8 @@ import {
   getScratchpadTable,
   removeScratchpadTableColumn,
   removeScratchpadTableRow,
+  SCRATCHPAD_TABLE_FOCUS_MAX_COLS,
+  SCRATCHPAD_TABLE_FOCUS_MAX_ROWS,
   SCRATCHPAD_TABLE_NORMAL_MAX_COLS,
   SCRATCHPAD_TABLE_NORMAL_MAX_ROWS,
   SERVER_SCRATCHPAD_TABLE,
@@ -23,9 +25,14 @@ function subscribe(cb: () => void) {
   };
 }
 
-export function useScratchpadTable() {
-  const maxRows = SCRATCHPAD_TABLE_NORMAL_MAX_ROWS;
-  const maxCols = SCRATCHPAD_TABLE_NORMAL_MAX_COLS;
+export function useScratchpadTable(options?: { focus?: boolean }) {
+  const focus = Boolean(options?.focus);
+  const maxRows = focus
+    ? SCRATCHPAD_TABLE_FOCUS_MAX_ROWS
+    : SCRATCHPAD_TABLE_NORMAL_MAX_ROWS;
+  const maxCols = focus
+    ? SCRATCHPAD_TABLE_FOCUS_MAX_COLS
+    : SCRATCHPAD_TABLE_NORMAL_MAX_COLS;
 
   const table = useSyncExternalStore(
     subscribe,
@@ -51,15 +58,9 @@ export function useScratchpadTable() {
       (col: number, value: string) => setScratchpadTableHeader(col, value),
       [],
     ),
-    addRow: useCallback(
-      () => addScratchpadTableRow(SCRATCHPAD_TABLE_NORMAL_MAX_ROWS),
-      [],
-    ),
+    addRow: useCallback(() => addScratchpadTableRow(maxRows), [maxRows]),
     removeRow: useCallback((i: number) => removeScratchpadTableRow(i), []),
-    addColumn: useCallback(
-      () => addScratchpadTableColumn(SCRATCHPAD_TABLE_NORMAL_MAX_COLS),
-      [],
-    ),
+    addColumn: useCallback(() => addScratchpadTableColumn(maxCols), [maxCols]),
     removeColumn: useCallback(
       (i: number) => removeScratchpadTableColumn(i),
       [],

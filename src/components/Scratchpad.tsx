@@ -10,13 +10,29 @@ import { useScratchpadSuite } from "../hooks/use-scratchpad-suite";
 import { useScratchpadTable } from "../hooks/use-scratchpad-table";
 import { useScratchpadWorkspacePrefs } from "../hooks/use-scratchpad-workspace-prefs";
 import { useTasks } from "../hooks/use-tasks";
+import {
+  addCapture,
+  getCaptures,
+  saveOrUpdateNotebookCapture,
+} from "../lib/captures/store";
 import { copy } from "../lib/copy";
+import { addQuickTodo } from "../lib/quick-todo/store";
+import { createSavedNote, getSavedNotes } from "../lib/saved-notes/store";
 import { selectScratchpadActionItems } from "../lib/scratchpad/action-items";
+import {
+  getScratchpadContext,
+  SCRATCHPAD_CONTEXTS,
+  scratchpadContextLabel,
+} from "../lib/scratchpad/contexts";
 import {
   focusScratchpadOutlineTarget,
   parseScratchpadOutline,
   type ScratchpadOutlineItem,
 } from "../lib/scratchpad/outline";
+import {
+  buildScratchpadReview,
+  type ScratchpadReview,
+} from "../lib/scratchpad/review";
 import {
   createQuickTodoFromScratchpadSelection,
   createTaskFromScratchpadSelection,
@@ -24,12 +40,14 @@ import {
 } from "../lib/scratchpad/selection-actions";
 import {
   DEFAULT_SCRATCHPAD_TABLE,
+  serializeScratchpadTable,
   setScratchpadTable,
 } from "../lib/scratchpad/table-store";
 import type {
   ScratchpadSplitPane,
   ScratchpadSurfaceMode,
 } from "../lib/scratchpad/workspace-prefs";
+import { createTask } from "../lib/tasks/store";
 import type { Task } from "../lib/tasks/types";
 import type { Locale, ScratchpadMode } from "../lib/types";
 import { SCRATCHPAD_MODES } from "../lib/types";
@@ -49,16 +67,37 @@ export interface ScratchpadProps {
   onTypingChange?: (typing: boolean) => void;
 }
 
+function ensureBulletPrefix(line: string): string {
+  const trimmed = line.trimStart();
+  if (!trimmed) return "- ";
+  if (/^[-*•]\s/.test(trimmed) || /^\d+\.\s/.test(trimmed)) return line;
+  return `- ${trimmed}`;
+}
+
 export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
   const t = copy[locale];
   const modes = t.modes as Record<ScratchpadMode, string>;
-  const { text, lastLocalSaveContent, setText, markLocalSaved, clear } =
-    useScratchpad();
+  const [focusOpen, setFocusOpen] = useState(false);
+  const {
+    text,
+    lastLocalSaveContent,
+    lastSavedContent,
+    linkedInboxId,
+    spaceId,
+    spaceName,
+    setText,
+    setSpace,
+    markLocalSaved,
+    markSynced,
+    clear,
+  } = useScratchpad();
+  const { allTasks, create, complete, uncomplete, update, remove } = useTasks();
   const { linedText, bulletsText, setLinedText, setBulletsText } =
     useScratchpadSuite();
   const { prefs, setPrefs } = useScratchpadWorkspacePrefs();
-  const { allTasks, create, complete, uncomplete, update, remove } = useTasks();
-  const tableApi = useScratchpadTable();
+  const tableApi = useScratchpadTable({ focus: focusOpen });
+  const [review, setReview] = useState<ScratchpadReview | null>(null);
+  const [notesTick, setNotesTick] = useState(0);
 
   const surfaceMode = prefs.mode;
   const notebookRef = useRef<HTMLTextAreaElement>(null);
@@ -84,8 +123,16 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
   const isLocallyDirty = trimmed.length > 0 && trimmed !== localSavedTrimmed;
 
   const actionItems = useMemo(
-    () => selectScratchpadActionItems(allTasks, 10),
-    [allTasks],
+    () => selectScratchpadActionItems(allTasks, spaceId, 10),
+    [allTasks, spaceId],
+  );
+  const contextLabel =
+    scratchpadContextLabel(spaceId, locale) ??
+    (spaceId ? spaceName : (t.scratchContextBadge as string));
+  const syncedTrimmed = (lastSavedContent ?? "").trim();
+  const isInboxDirty = trimmed.length > 0 && trimmed !== syncedTrimmed;
+  const hasActiveCaptureLink = Boolean(
+    linkedInboxId && syncedTrimmed.length > 0,
   );
 
   const outlineItems = useMemo(() => parseScratchpadOutline(text), [text]);
@@ -128,6 +175,21 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
         (next + SCRATCHPAD_MODES.length) % SCRATCHPAD_MODES.length
       ],
     );
+  }
+
+  useEffect(() => {
+    function onKey(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSelection(null);
+        if (focusOpen) setFocusOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focusOpen]);
+
+  function refreshLocalLists() {
+    setNotesTick((value) => value + 1);
   }
 
   function syncSelectionFromEditor(el: HTMLTextAreaElement | null) {
@@ -218,6 +280,107 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
     }
   }
 
+  function resolveRoutingMode() {
+    if (surfaceMode === "split") return prefs.splitTop;
+    return surfaceMode;
+  }
+
+  function textForMode(mode: string) {
+    if (mode === "lined") return linedText.trim();
+    if (mode === "bullets") return bulletsText.trim();
+    if (mode === "notebook") return trimmed;
+    return "";
+  }
+
+  function tableReviewText() {
+    const table = tableApi.table;
+    return [
+      "Scratchpad table review",
+      `Size: ${table.rows.length}×${table.columns.length}`,
+      `Headers: ${table.columns.join(" | ")}`,
+      ...table.rows
+        .slice(0, 20)
+        .map((row, i) => `${i + 1}. ${row.join(" | ")}`),
+    ].join("\n");
+  }
+
+  function handleSendToCaptures(selectionText?: string) {
+    const mode = resolveRoutingMode();
+    if (selectionText?.trim()) {
+      addCapture({
+        kind: "text-note",
+        title: selectionText.trim().slice(0, 80),
+        content: selectionText.trim(),
+        spaceId,
+        spaceName,
+      });
+      refreshLocalLists();
+      showToast(t.scratchSentInbox as string);
+      return;
+    }
+    if (mode === "table") {
+      addCapture({
+        kind: "table",
+        title: locale === "ar" ? "جدول من المفكرة" : "Scratchpad table",
+        content: serializeScratchpadTable(tableApi.table),
+        spaceId,
+        spaceName,
+      });
+      refreshLocalLists();
+      showToast(t.scratchSentInbox as string);
+      return;
+    }
+    const content = textForMode(mode);
+    if (!content) return;
+    if (mode === "notebook") {
+      if (!isInboxDirty) return;
+      const item = saveOrUpdateNotebookCapture(
+        content,
+        hasActiveCaptureLink ? linkedInboxId : null,
+        { spaceId, spaceName },
+      );
+      markSynced(item.id, content, spaceId, spaceName);
+    } else {
+      addCapture({
+        kind: "text-note",
+        title: content.split("\n")[0]?.slice(0, 80) || "Scratchpad capture",
+        content,
+        spaceId,
+        spaceName,
+      });
+    }
+    refreshLocalLists();
+    showToast(t.scratchSentInbox as string);
+  }
+
+  function handleSaveContentNote() {
+    const mode = resolveRoutingMode();
+    if (mode === "table") {
+      createSavedNote({
+        title: locale === "ar" ? "جدول من المفكرة" : "Scratchpad table",
+        body: serializeScratchpadTable(tableApi.table),
+        spaceId,
+      });
+    } else {
+      const content = textForMode(mode);
+      if (!content) return;
+      createSavedNote({
+        title: content.split("\n")[0]?.slice(0, 80) || "Scratchpad note",
+        body: content,
+        spaceId,
+      });
+    }
+    refreshLocalLists();
+    showToast(t.scratchContentNoteSaved as string);
+  }
+
+  function handleReview() {
+    const mode = resolveRoutingMode();
+    const content = mode === "table" ? tableReviewText() : textForMode(mode);
+    if (!content) return;
+    setReview(buildScratchpadReview(content));
+  }
+
   function handleClear() {
     if (surfaceMode === "notebook") clear();
     else if (surfaceMode === "lined") setLinedText("");
@@ -278,7 +441,19 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
         spellCheck
         onFocus={() => onTypingChange?.(true)}
         onBlur={() => onTypingChange?.(false)}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (
+            mode === "bullets" &&
+            !bulletsText &&
+            next &&
+            !/^[-*•]/.test(next.trimStart())
+          ) {
+            setValue(ensureBulletPrefix(next));
+            return;
+          }
+          setValue(next);
+        }}
         onKeyUp={() => syncSelectionFromEditor(ref.current)}
         onMouseUp={() => syncSelectionFromEditor(ref.current)}
         onSelect={() => syncSelectionFromEditor(ref.current)}
@@ -301,9 +476,13 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
       removeRow,
       addColumn,
       removeColumn,
+      exceedsNormal,
+      canAddRow,
+      canAddColumn,
     } = tableApi;
-    const displayRows = table.rows;
-    const displayCols = table.columns;
+    const truncated = !focusOpen && exceedsNormal;
+    const displayRows = truncated ? table.rows.slice(0, 10) : table.rows;
+    const displayCols = truncated ? table.columns.slice(0, 10) : table.columns;
 
     return (
       <div className={`scratch-table-wrap ${compact ? "compact" : ""}`}>
@@ -312,6 +491,7 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
             type="button"
             className="button button-sm"
             onClick={() => addRow()}
+            disabled={!canAddRow}
           >
             {t.scratchTableAddRow as string}
           </button>
@@ -319,12 +499,18 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
             type="button"
             className="button button-sm"
             onClick={() => addColumn()}
+            disabled={!canAddColumn}
           >
             {t.scratchTableAddCol as string}
           </button>
           <span className="table-dim">
             {table.rows.length}×{table.columns.length}
           </span>
+          {truncated ? (
+            <span className="table-hint">
+              {t.scratchTableFocusHint as string}
+            </span>
+          ) : null}
         </div>
         <div className="scratch-table-scroll">
           <table className="scratch-table">
@@ -344,6 +530,8 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
                       className="table-remove"
                       aria-label={t.scratchTableRemoveCol as string}
                       onClick={() => removeColumn(colIndex)}
+                      disabled={table.columns.length <= 1}
+                      hidden={table.columns.length <= 1}
                     >
                       −
                     </button>
@@ -361,20 +549,24 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
                       className="table-remove"
                       aria-label={t.scratchTableRemoveRow as string}
                       onClick={() => removeRow(rowIndex)}
+                      disabled={table.rows.length <= 1}
+                      hidden={table.rows.length <= 1}
                     >
                       −
                     </button>
                   </th>
-                  {row.map((cell, colIndex) => (
-                    <td key={`c-${rowIndex}-${colIndex}`}>
-                      <input
-                        value={cell}
-                        onChange={(e) =>
-                          setCell(rowIndex, colIndex, e.target.value)
-                        }
-                      />
-                    </td>
-                  ))}
+                  {(truncated ? row.slice(0, 10) : row).map(
+                    (cell, colIndex) => (
+                      <td key={`c-${rowIndex}-${colIndex}`}>
+                        <input
+                          value={cell}
+                          onChange={(e) =>
+                            setCell(rowIndex, colIndex, e.target.value)
+                          }
+                        />
+                      </td>
+                    ),
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -396,7 +588,7 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
             event.preventDefault();
             const title = inlineTask.trim();
             if (!title) return;
-            create(title);
+            create(title, { spaceId, spaceName });
             setInlineTask("");
             showToast(t.scratchTaskCreated as string);
           }}
@@ -464,11 +656,13 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
                   })
                 }
               >
-                {SPLIT_PANES.map((pane) => (
-                  <option key={pane} value={pane}>
-                    {modes[pane as ScratchpadMode]}
-                  </option>
-                ))}
+                {SPLIT_PANES.filter((pane) => pane !== prefs.splitBottom).map(
+                  (pane) => (
+                    <option key={pane} value={pane}>
+                      {modes[pane as ScratchpadMode]}
+                    </option>
+                  ),
+                )}
               </select>
             </label>
             <label>
@@ -481,11 +675,13 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
                   })
                 }
               >
-                {SPLIT_PANES.map((pane) => (
-                  <option key={pane} value={pane}>
-                    {modes[pane as ScratchpadMode]}
-                  </option>
-                ))}
+                {SPLIT_PANES.filter((pane) => pane !== prefs.splitTop).map(
+                  (pane) => (
+                    <option key={pane} value={pane}>
+                      {modes[pane as ScratchpadMode]}
+                    </option>
+                  ),
+                )}
               </select>
             </label>
           </div>
@@ -524,10 +720,36 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
           <h2 id="scratch-heading">{t.scratchpad as string}</h2>
           <p>{t.scratchHint as string}</p>
         </div>
-        <span className={`saved-label ${isLocallyDirty ? "is-dirty" : ""}`}>
-          <i aria-hidden="true" />
-          {statusLabel}
-        </span>
+        <div className="scratch-context">
+          <label>
+            <span className="sr-only">{t.scratchContext as string}</span>
+            <select
+              aria-label={t.scratchContext as string}
+              value={spaceId ?? "none"}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (!value || value === "none") {
+                  setSpace(null, null);
+                  return;
+                }
+                const context = getScratchpadContext(value);
+                setSpace(context?.id ?? null, context?.name ?? null);
+              }}
+            >
+              <option value="none">{t.scratchContextGlobal as string}</option>
+              {SCRATCHPAD_CONTEXTS.map((context) => (
+                <option key={context.id} value={context.id}>
+                  {locale === "ar" ? context.nameAr : context.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="local-pill">{contextLabel}</span>
+          <span className={`saved-label ${isLocallyDirty ? "is-dirty" : ""}`}>
+            <i aria-hidden="true" />
+            {statusLabel}
+          </span>
+        </div>
       </header>
 
       {selectionVisible && selection ? (
@@ -546,6 +768,8 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
               onClick={() => {
                 createTaskFromScratchpadSelection({
                   selectedText: selection.text,
+                  spaceId,
+                  spaceName,
                 });
                 showToast(t.scratchTaskCreated as string);
               }}
@@ -566,11 +790,19 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
               type="button"
               className="button button-sm"
               onClick={() => {
-                saveSelectionAsLocalNote(selection.text);
+                saveSelectionAsLocalNote(selection.text, spaceId);
+                refreshLocalLists();
                 showToast(t.scratchNoteSaved as string);
               }}
             >
               {t.scratchSaveNote as string}
+            </button>
+            <button
+              type="button"
+              className="button button-sm"
+              onClick={() => handleSendToCaptures(selection.text)}
+            >
+              {t.scratchSendSelectionInbox as string}
             </button>
           </div>
         </div>
@@ -628,6 +860,36 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
         <button
           type="button"
           className="button button-sm"
+          onClick={() => handleSendToCaptures()}
+        >
+          {t.scratchSendInbox as string}
+        </button>
+        <button
+          type="button"
+          className="button button-sm"
+          onClick={handleSaveContentNote}
+        >
+          {t.scratchSaveContentNote as string}
+        </button>
+        <button
+          type="button"
+          className="button button-sm"
+          onClick={handleReview}
+        >
+          {t.scratchReview as string}
+        </button>
+        <button
+          type="button"
+          className="button button-sm"
+          onClick={() => setFocusOpen((open) => !open)}
+        >
+          {focusOpen
+            ? (t.scratchCloseFocus as string)
+            : (t.scratchOpenFocus as string)}
+        </button>
+        <button
+          type="button"
+          className="button button-sm"
           onClick={handleClear}
         >
           {t.scratchClear as string}
@@ -640,6 +902,137 @@ export function Scratchpad({ locale, onTypingChange }: ScratchpadProps) {
         aria-labelledby={`scratch-tab-${surfaceMode}`}
       >
         {renderSurface()}
+      </div>
+
+      {focusOpen ? (
+        <div className="dialog-backdrop" role="presentation">
+          <div
+            className="scratch-focus-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.scratchFocusTitle as string}
+          >
+            <div className="scratch-focus-head">
+              <p className="scratch-focus-label">
+                {t.scratchFocusTitle as string}
+              </p>
+              <button
+                type="button"
+                className="button button-sm"
+                onClick={() => setFocusOpen(false)}
+              >
+                {t.scratchCloseFocus as string}
+              </button>
+            </div>
+            <div className="scratch-focus-panel">{renderSurface()}</div>
+          </div>
+        </div>
+      ) : null}
+
+      {review ? (
+        <section
+          className="scratch-review"
+          aria-labelledby="scratch-review-heading"
+        >
+          <h3 id="scratch-review-heading">{t.scratchReviewTitle as string}</h3>
+          <p>{review.summary}</p>
+          <ul>
+            {review.candidates.map((row) => (
+              <li key={`${row.kind}-${row.text}`}>
+                <strong>{row.kind}</strong> — {row.text}
+                <div className="selection-actions">
+                  <button
+                    type="button"
+                    className="button button-sm"
+                    onClick={() => {
+                      createTask({
+                        title: row.text.slice(0, 80),
+                        status: "today",
+                        spaceId,
+                        spaceName,
+                      });
+                      showToast(t.scratchTaskCreated as string);
+                    }}
+                  >
+                    {t.scratchReviewApproveTask as string}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-sm"
+                    onClick={() => {
+                      addQuickTodo(row.text);
+                      showToast(t.scratchQuickTodoCreated as string);
+                    }}
+                  >
+                    {t.scratchReviewApproveTodo as string}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-sm"
+                    onClick={() => {
+                      createSavedNote({
+                        title: row.text.slice(0, 80),
+                        body: row.text,
+                        spaceId,
+                      });
+                      refreshLocalLists();
+                      showToast(t.scratchNoteSaved as string);
+                    }}
+                  >
+                    {t.scratchReviewApproveNote as string}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {review.risks.length > 0 ? (
+            <ul>
+              {review.risks.map((risk) => (
+                <li key={risk}>{risk}</li>
+              ))}
+            </ul>
+          ) : null}
+          {review.nextSteps.length > 0 ? (
+            <ul>
+              {review.nextSteps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
+
+      <div className="scratch-local-lists" data-tick={notesTick}>
+        {getSavedNotes().length > 0 ? (
+          <div>
+            <h3>{t.scratchSavedNotes as string}</h3>
+            <ul>
+              {getSavedNotes()
+                .slice(0, 8)
+                .map((note) => (
+                  <li key={note.id}>
+                    <strong>{note.title}</strong>
+                    <p>{note.body.slice(0, 180)}</p>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ) : null}
+        {getCaptures().length > 0 ? (
+          <div>
+            <h3>{t.scratchCaptures as string}</h3>
+            <ul>
+              {getCaptures()
+                .slice(0, 8)
+                .map((item) => (
+                  <li key={item.id}>
+                    <strong>{item.title}</strong>
+                    <p>{item.content.slice(0, 180)}</p>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
 
       <DeleteConfirmDialog

@@ -4,6 +4,7 @@ export type SavedNote = {
   id: string;
   title: string;
   body: string;
+  spaceId: string | null;
   createdAt: string;
 };
 
@@ -54,11 +55,13 @@ export function getSavedNotes(): SavedNote[] {
 export function createSavedNote(input: {
   title: string;
   body: string;
+  spaceId?: string | null;
 }): SavedNote {
   const note: SavedNote = {
     id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     title: input.title.trim().slice(0, 120),
     body: input.body.trim().slice(0, 8000),
+    spaceId: input.spaceId ?? null,
     createdAt: new Date().toISOString(),
   };
   write([note, ...readAll()]);
